@@ -384,7 +384,7 @@
       // Masquer la ligne en doublon des virements (on garde une seule ligne par virement)
       let txs = allData.transactions.filter(t =>
         !(t.subtype === 'virement_tabac'    && t.account === 'commerce') &&
-        !(t.subtype === 'virement_commerce' && t.account === 'commerce')
+        !(t.subtype === 'virement_commerce' && t.account === 'tabac')
       );
 
       // Filtres
@@ -440,7 +440,7 @@
       // Alertes
       const isHidden = t =>
         (t.type === 'retrait' && t.subtype === 'virement_tabac') ||
-        (t.subtype === 'virement_commerce' && t.account === 'commerce');
+        (t.subtype === 'virement_commerce' && t.account === 'tabac');
       const pendingFacture     = allData.transactions.filter(t => t.type === 'depot'                && getStatus(t) === 'pending').length;
       const pendingPrelevement = allData.transactions.filter(t => t.type === 'retrait' && !isHidden(t) && getStatus(t) === 'pending').length;
       const pendingVerif       = pendingFacture + pendingPrelevement;
