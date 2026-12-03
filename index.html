@@ -55,9 +55,13 @@
 
     /* Toggle type versement */
     .toggle-group { display: grid; grid-template-columns: 1fr 1fr 1fr; border-radius: 8px; overflow: hidden; border: 2px solid #63b3ed; }
+    .toggle-group-tabac { grid-template-columns: 1fr 1fr; border-color: #e53e3e; }
     .toggle-btn { padding: 10px 8px; border: none; cursor: pointer; font-size: 0.88rem; font-weight: 700; background: white; color: #63b3ed; transition: background 0.15s, color 0.15s; }
     .toggle-btn.active { background: #63b3ed; color: white; }
     .toggle-btn:not(.active):hover { background: #ebf8ff; }
+    .toggle-btn-tabac { color: #e53e3e; }
+    .toggle-btn-tabac.active { background: #e53e3e; color: white; }
+    .toggle-btn-tabac:not(.active):hover { background: #fff5f5; }
   </style>
 </head>
 <body>
@@ -105,10 +109,17 @@
     <!-- Tabac -->
     <div class="panel panel-tabac" id="panel-tabac">
       <div class="panel-title"><span>🚬</span> Dépôt Tabac</div>
+      <div class="form-group">
+        <label>Type de versement</label>
+        <div class="toggle-group toggle-group-tabac">
+          <button class="toggle-btn toggle-btn-tabac active" id="toggle-tabac-especes" onclick="setVersementTabac('especes')">💵 Espèces</button>
+          <button class="toggle-btn toggle-btn-tabac" id="toggle-tabac-virement_commerce" onclick="setVersementTabac('virement_commerce')">↔ Commerce</button>
+        </div>
+      </div>
       <div class="form-group"><label>Montant (€)</label><input type="number" id="amt-tabac" step="0.01" min="0.01" placeholder="0,00" inputmode="decimal"></div>
       <div class="form-group"><label>Date</label><input type="date" id="date-tabac"></div>
       <div class="form-group"><label>N° de bordereau</label><input type="text" id="note-tabac" placeholder="ex: 000123" inputmode="numeric"></div>
-      <button class="btn btn-tabac" onclick="save('depot','tabac')">Enregistrer le dépôt</button>
+      <button class="btn btn-tabac" id="btn-save-tabac" onclick="saveTabac()">Enregistrer le dépôt</button>
     </div>
 
     <!-- PMU -->
@@ -139,6 +150,7 @@
 
     const today = new Date().toISOString().slice(0,10);
     let versementType = 'especes';
+    let versementTypeTabac = 'especes';
 
     function setVersement(type) {
       versementType = type;
@@ -147,6 +159,53 @@
       );
       const btn = document.getElementById('btn-save-commerce');
       btn.textContent = type === 'virement_tabac' ? 'Enregistrer le virement' : 'Enregistrer le dépôt';
+    }
+
+    function setVersementTabac(type) {
+      versementTypeTabac = type;
+      ['especes','virement_commerce'].forEach(t =>
+        document.getElementById('toggle-tabac-' + t).classList.toggle('active', t === type)
+      );
+      const btn = document.getElementById('btn-save-tabac');
+      btn.textContent = type === 'virement_commerce' ? 'Enregistrer le virement' : 'Enregistrer le dépôt';
+    }
+
+    async function saveTabac() {
+      const amtEl  = document.getElementById('amt-tabac');
+      const dateEl = document.getElementById('date-tabac');
+      const noteEl = document.getElementById('note-tabac');
+      const amount = parseFloat(amtEl.value);
+      if (!amount || amount <= 0) { showAlert('Veuillez saisir un montant valide.', 'error'); return; }
+
+      const btn = document.getElementById('btn-save-tabac');
+      btn.disabled = true;
+      btn.textContent = 'Enregistrement…';
+
+      try {
+        const data = await loadData();
+        const base = { date: dateEl.value || today, note: noteEl.value.trim(), verified: false, verified_at: null };
+
+        if (versementTypeTabac === 'virement_commerce') {
+          const lid = Date.now().toString();
+          data.transactions.push({ ...base, id: lid + '_t', type: 'retrait', account: 'tabac',    subtype: 'virement_commerce', amount, linked_id: lid });
+          data.transactions.push({ ...base, id: lid + '_c', type: 'depot',   account: 'commerce', subtype: 'virement_commerce', amount, linked_id: lid });
+          showAlert('✅ Virement Tabac → Commerce enregistré', 'success');
+        } else {
+          data.transactions.push({ ...base, id: Date.now().toString(), type: 'depot', account: 'tabac', subtype: 'especes', amount });
+          showAlert('✅ Dépôt enregistré — Tabac', 'success');
+        }
+
+        await saveData(data);
+        amtEl.value = '';
+        noteEl.value = '';
+        dateEl.value = today;
+        setVersementTabac('especes');
+      } catch(e) {
+        showAlert('❌ Erreur de sauvegarde. Réessayez.', 'error');
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Enregistrer le dépôt';
     }
 
     async function saveCommerce() {
