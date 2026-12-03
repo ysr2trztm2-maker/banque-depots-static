@@ -100,9 +100,11 @@
     .ov-acc-tabac    { background: #fff5f5; color: #c53030; }
     .ov-acc-pmu      { background: #f0fff4; color: #276749; }
     .ov-acc-retrait  { background: #fffaf0; color: #c05621; }
+    .ov-acc-virement { background: #e9d8fd; color: #553c9a; }
     .ov-amount  { font-size: 0.95rem; font-weight: 800; margin-left: auto; white-space: nowrap; }
-    .ov-amount.depot   { color: #276749; }
-    .ov-amount.retrait { color: #c53030; }
+    .ov-amount.depot    { color: #276749; }
+    .ov-amount.retrait  { color: #c53030; }
+    .ov-amount.virement { color: #553c9a; }
     .ov-status  { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
     .ov-status.ov-verified { background: #c6f6d5; color: #276749; }
     .ov-status.ov-pending  { background: #e2e8f0; color: #718096; }
@@ -349,10 +351,12 @@
     }
 
     function accountLabel(tx) {
+      const virTag = '<span style="font-size:0.72rem;background:#e9d8fd;color:#553c9a;border:1px solid #d6bcfa;border-radius:10px;padding:1px 6px;margin-left:4px;font-weight:700">↔ virement</span>';
       if (tx.subtype === 'virement_tabac') {
-        return tx.account === 'tabac'
-          ? '🚬 Tabac <span style="font-size:0.72rem;background:#e9d8fd;color:#553c9a;border:1px solid #d6bcfa;border-radius:10px;padding:1px 6px;margin-left:4px;font-weight:700">↔ virement</span>'
-          : '🛒 Commerce <span style="font-size:0.72rem;background:#e9d8fd;color:#553c9a;border:1px solid #d6bcfa;border-radius:10px;padding:1px 6px;margin-left:4px;font-weight:700">↔ virement</span>';
+        return '🛒 Commerce → 🚬 Tabac ' + virTag;
+      }
+      if (tx.subtype === 'virement_commerce') {
+        return '🚬 Tabac → 🛒 Commerce ' + virTag;
       }
       if (tx.account === 'tabac') return '🚬 Tabac';
       if (tx.account === 'pmu')   return '🐴 PMU';
@@ -377,8 +381,11 @@
       const fFrom    = document.getElementById('f-from').value;
       const fTo      = document.getElementById('f-to').value;
 
-      // Masquer la ligne Commerce des virements (on garde seulement Tabac)
-      let txs = allData.transactions.filter(t => !(t.subtype === 'virement_tabac' && t.account === 'commerce'));
+      // Masquer la ligne en doublon des virements (on garde une seule ligne par virement)
+      let txs = allData.transactions.filter(t =>
+        !(t.subtype === 'virement_tabac'    && t.account === 'commerce') &&
+        !(t.subtype === 'virement_commerce' && t.account === 'commerce')
+      );
 
       // Filtres
       if (fAccount === 'retrait')   txs = txs.filter(t => t.type === 'retrait' && t.subtype !== 'virement_tabac');
@@ -431,7 +438,9 @@
       }
 
       // Alertes
-      const isHidden = t => t.type === 'retrait' && t.subtype === 'virement_tabac';
+      const isHidden = t =>
+        (t.type === 'retrait' && t.subtype === 'virement_tabac') ||
+        (t.subtype === 'virement_commerce' && t.account === 'commerce');
       const pendingFacture     = allData.transactions.filter(t => t.type === 'depot'                && getStatus(t) === 'pending').length;
       const pendingPrelevement = allData.transactions.filter(t => t.type === 'retrait' && !isHidden(t) && getStatus(t) === 'pending').length;
       const pendingVerif       = pendingFacture + pendingPrelevement;
@@ -471,12 +480,13 @@
           overviewWrapper.innerHTML = '<div style="text-align:center;color:#a0aec0;padding:32px">Aucune opération trouvée.</div>';
         } else {
           const ovLabel = tx => {
-            if (tx.subtype === 'virement_tabac')
-              return tx.account === 'tabac' ? '🚬 Tabac ↔' : '🛒 Commerce ↔';
+            if (tx.subtype === 'virement_tabac')    return '🛒 Commerce → 🚬 Tabac';
+            if (tx.subtype === 'virement_commerce') return '🚬 Tabac → 🛒 Commerce';
             if (tx.account === 'tabac') return '🚬 Tabac';
             if (tx.account === 'pmu')   return '🐴 PMU';
             return tx.subtype === 'monnaie' ? '🛒 Commerce 🪙' : '🛒 Commerce';
           };
+          const isVir = tx => tx.subtype === 'virement_tabac' || tx.subtype === 'virement_commerce';
           const accClass = a => ({'tabac':'ov-acc-tabac','pmu':'ov-acc-pmu'}[a] || 'ov-acc-commerce');
           let lastMonth = '';
           txs.forEach(tx => {
@@ -496,10 +506,11 @@
             const ecartStr = s === 'ecart' && tx.ecart_amount != null
               ? `<span class="ov-ecart-detail">(${tx.ecart_amount > 0 ? '+' : ''}${fmt(tx.ecart_amount)})</span>` : '';
             const statusLabel = s === 'verified' ? '✅ Vérifié' : s === 'ecart' ? '⚠️ Écart' : '⏳ Attente';
+            const virRow = isVir(tx);
             row.innerHTML = `
               <span class="ov-date">${fmtDate(tx.date)}</span>
-              <span class="ov-account ${accClass(tx.account)}">${ovLabel(tx)}</span>
-              <span class="ov-amount ${tx.type}">${tx.type === 'retrait' ? '💰 ' : '+'}${fmt(tx.amount)}</span>
+              <span class="ov-account ${virRow ? 'ov-acc-virement' : accClass(tx.account)}">${ovLabel(tx)}</span>
+              <span class="ov-amount ${virRow ? 'virement' : tx.type}">${virRow ? '↔ ' : (tx.type === 'retrait' ? '💰 ' : '+')}${fmt(tx.amount)}</span>
               <span class="ov-status ov-${s}">${statusLabel}</span>
               ${ecartStr}`;
             overviewWrapper.appendChild(row);
@@ -629,7 +640,7 @@
       if (status === 'verified') tx.verified_at = new Date().toISOString();
       if (status === 'pending') { tx.releve_amount = null; tx.ecart_amount = null; }
       // Si virement tabac : synchronise automatiquement la transaction liée
-      if (tx.subtype === 'virement_tabac' && tx.linked_id) {
+      if ((tx.subtype === 'virement_tabac' || tx.subtype === 'virement_commerce') && tx.linked_id) {
         const linked = allData.transactions.find(t => t.linked_id === tx.linked_id && t.id !== tx.id);
         if (linked) {
           linked.status = status;
