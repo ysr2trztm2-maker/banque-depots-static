@@ -480,8 +480,8 @@
           overviewWrapper.innerHTML = '<div style="text-align:center;color:#a0aec0;padding:32px">Aucune opération trouvée.</div>';
         } else {
           const ovLabel = tx => {
-            if (tx.subtype === 'virement_tabac')    return '🛒 Commerce → 🚬 T';
-            if (tx.subtype === 'virement_commerce') return '🚬 Tabac → 🛒 C';
+            if (tx.subtype === 'virement_tabac')    return '🛒 Commerce → 🚬';
+            if (tx.subtype === 'virement_commerce') return '🚬 Tabac → 🛒';
             if (tx.account === 'tabac') return '🚬 Tabac';
             if (tx.account === 'pmu')   return '🐴 PMU';
             return tx.subtype === 'monnaie' ? '🛒 Commerce 🪙' : '🛒 Commerce';
