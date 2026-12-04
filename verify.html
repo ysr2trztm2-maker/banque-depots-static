@@ -558,7 +558,7 @@
 
         tr.innerHTML = `
           <td data-label="Date" style="color:#4a5568;white-space:nowrap">${fmtDate(tx.date)}</td>
-          <td data-label="Type"><span class="badge badge-${tx.subtype === 'virement_tabac' ? 'virement' : tx.type}">${tx.subtype === 'virement_tabac' ? '↔ Virement' : tx.type === 'depot' ? 'Dépôt' : 'Retrait'}</span></td>
+          <td data-label="Type"><span class="badge badge-${(tx.subtype === 'virement_tabac' || tx.subtype === 'virement_commerce') ? 'virement' : tx.type}">${(tx.subtype === 'virement_tabac' || tx.subtype === 'virement_commerce') ? '↔ Virement' : tx.type === 'depot' ? 'Dépôt' : 'Retrait'}</span></td>
           <td data-label="Compte">${accountLabel(tx)}</td>
           <td data-label="Montant" class="amount-${tx.type} td-amount" style="white-space:nowrap">${amountStr}</td>
           <td data-label="Bordereau" class="col-bordereau" style="color:#718096;font-style:italic">${tx.note || '—'}</td>
